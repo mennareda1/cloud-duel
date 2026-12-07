@@ -5,3 +5,4 @@ export * from './memory-repository.js';
 export * from './context.js';
 export * from './auth.js';
 export * from './polls.js';
+export * from './http.js';

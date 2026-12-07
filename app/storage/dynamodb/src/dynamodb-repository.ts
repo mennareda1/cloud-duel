@@ -1,4 +1,10 @@
-import { DynamoDBClient, type DynamoDBClientConfig } from '@aws-sdk/client-dynamodb';
+import {
+  CreateTableCommand,
+  DescribeTableCommand,
+  DynamoDBClient,
+  waitUntilTableExists,
+  type DynamoDBClientConfig,
+} from '@aws-sdk/client-dynamodb';
 import {
   DynamoDBDocumentClient,
   GetCommand,
@@ -8,7 +14,7 @@ import {
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
 import { AppError, type Poll, type Repository, type User, type Vote } from '@cloudduel/core';
-import { GSI1, keys } from './table.js';
+import { GSI1, keys, tableDefinition } from './table.js';
 
 export interface DynamoRepositoryOptions {
   tableName: string;
@@ -32,6 +38,11 @@ export class DynamoRepository implements Repository {
   /** Create a repository from settings (AWS credentials come from the environment). */
   static create(options: DynamoRepositoryOptions): DynamoRepository {
     return new DynamoRepository(createDocumentClient(options), options.tableName);
+  }
+
+  /** Cheapest possible round trip; uses only the GetItem permission the app already has. */
+  async ping(): Promise<void> {
+    await this.db.send(new GetCommand({ TableName: this.table, Key: { pk: 'HEALTH', sk: 'HEALTH' } }));
   }
 
   // ---------- users ----------
@@ -180,16 +191,46 @@ export class DynamoRepository implements Repository {
   }
 }
 
-export function createDocumentClient(options: DynamoRepositoryOptions): DynamoDBDocumentClient {
+export function clientConfig(options: Omit<DynamoRepositoryOptions, 'tableName'>): DynamoDBClientConfig {
   const config: DynamoDBClientConfig = { region: options.region ?? process.env.AWS_REGION ?? 'us-east-1' };
   if (options.endpoint) {
     config.endpoint = options.endpoint;
     // DynamoDB Local accepts any credentials; these dummy values are not secrets.
     config.credentials = { accessKeyId: 'local', secretAccessKey: 'local' };
   }
-  return DynamoDBDocumentClient.from(new DynamoDBClient(config), {
+  return config;
+}
+
+export function createDocumentClient(options: DynamoRepositoryOptions): DynamoDBDocumentClient {
+  return DynamoDBDocumentClient.from(new DynamoDBClient(clientConfig(options)), {
     marshallOptions: { removeUndefinedValues: true },
   });
+}
+
+/**
+ * Create the table if it does not exist. For local development only; in the
+ * cloud, Terraform creates the table. Retries while DynamoDB Local starts up.
+ */
+export async function ensureTable(options: DynamoRepositoryOptions, attempts = 20): Promise<'created' | 'exists'> {
+  const client = new DynamoDBClient(clientConfig(options));
+  try {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await client.send(new DescribeTableCommand({ TableName: options.tableName }));
+        return 'exists';
+      } catch (err) {
+        if (isNamed(err, 'ResourceNotFoundException')) {
+          await client.send(new CreateTableCommand(tableDefinition(options.tableName)));
+          await waitUntilTableExists({ client, maxWaitTime: 30 }, { TableName: options.tableName });
+          return 'created';
+        }
+        if (attempt >= attempts) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+  } finally {
+    client.destroy();
+  }
 }
 
 function stripKeys<T>(item: Record<string, unknown>): T {

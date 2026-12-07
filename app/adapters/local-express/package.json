@@ -1,0 +1,21 @@
+{
+  "name": "@cloudduel/local-express",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CloudDuel API as an Express server for local development in Docker",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cloudduel/core": "*",
+    "@cloudduel/storage-dynamodb": "*",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6"
+  }
+}

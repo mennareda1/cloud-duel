@@ -50,13 +50,19 @@ cloud-duel/
 
 Run these from the repository root (`C:\cloud-duel`), using Node.js 22 (`nvm use 22`):
 
+One-time setup: copy `.env.example` to `.env` and set `JWT_SECRET` (the file explains how to generate one).
+
 ```powershell
 npm install                # install dependencies for all packages
 npm test                   # unit tests (no Docker needed)
-npm run db:up              # start DynamoDB Local in Docker on 127.0.0.1:8000
+npm run up                 # build and start the API + DynamoDB Local in Docker
+npm run smoke              # end-to-end test of the running API (http://localhost:3000)
+npm run logs               # follow the API logs (Ctrl+C to stop following)
 npm run test:integration   # storage tests against DynamoDB Local
 npm run db:down            # stop and remove the local containers
 ```
+
+The API is documented in [docs/api.md](docs/api.md).
 
 Deployment instructions will be added as each phase is completed.
 

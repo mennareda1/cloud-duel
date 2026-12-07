@@ -14,6 +14,10 @@ export class MemoryRepository implements Repository {
   private readonly pollIdByCode = new Map<string, string>();
   private readonly votes = new Map<string, Map<string, Vote>>(); // pollId -> studentId -> vote
 
+  async ping(): Promise<void> {
+    // always reachable
+  }
+
   async createUser(user: User): Promise<void> {
     if (this.userIdByEmail.has(user.email)) {
       throw new AppError('CONFLICT', 'An account with this email already exists');

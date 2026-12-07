@@ -67,6 +67,10 @@ export function runRepositoryContract(name: string, makeRepo: () => Repository |
       repo = await makeRepo();
     });
 
+    it('responds to ping when the database is reachable', async () => {
+      await expect(repo.ping()).resolves.toBeUndefined();
+    });
+
     describe('users', () => {
       it('stores a user and finds it by id and by email, unchanged', async () => {
         const user = makeUser();

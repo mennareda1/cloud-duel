@@ -1,0 +1,15 @@
+# Keep the Docker build context small and free of secrets.
+.git
+**/node_modules
+**/dist
+**/.terraform
+**/*.tfstate*
+**/*.tfvars
+.env
+.env.*
+**/.dev.vars*
+infra
+docs
+loadtest
+scripts
+**/*.zip

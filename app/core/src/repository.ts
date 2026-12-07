@@ -11,8 +11,12 @@ import type { Poll, User, Vote } from './types.js';
  *                from expectedVersion (optimistic locking).
  * - putVote:     insert or overwrite the vote for (pollId, studentId).
  * - Return null (not an error) when a record does not exist.
+ * - ping:        resolve if the database is reachable, otherwise throw
+ *                (used by the /api/health endpoint for failover decisions).
  */
 export interface Repository {
+  ping(): Promise<void>;
+
   createUser(user: User): Promise<void>;
   getUserById(id: string): Promise<User | null>;
   getUserByEmail(email: string): Promise<User | null>;

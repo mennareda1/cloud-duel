@@ -1,4 +1,7 @@
-# Local development services. Start: npm run db:up   Stop: npm run db:down
+# Local development services.
+#   Start everything:  npm run up        (builds the API image, then starts)
+#   API logs:          npm run logs
+#   Stop:              npm run db:down
 name: cloudduel
 
 services:
@@ -9,4 +12,22 @@ services:
     command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-inMemory"]
     ports:
       - "127.0.0.1:8000:8000" # reachable only from this PC, not the network
+    restart: unless-stopped
+
+  # The CloudDuel API (Express adapter) using DynamoDB Local.
+  api:
+    build:
+      context: .
+      dockerfile: app/adapters/local-express/Dockerfile
+    environment:
+      PROVIDER: local
+      PORT: "3000"
+      DYNAMODB_ENDPOINT: http://dynamodb:8000 # "dynamodb" = the service above
+      DYNAMODB_TABLE: cloudduel
+      AWS_REGION: us-east-1
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the .env file (see .env.example)}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - dynamodb
     restart: unless-stopped

@@ -10,8 +10,11 @@
   --accent-strong: #1b64be;
   --on-accent: #ffffff;
   --danger: #c62828;
-  --aws: #f47230;
+  --aws: #f47230; /* validated pair with --azure; below 3:1 on white, so labels + table view are always shown */
   --azure: #257de0;
+  --other: #8a8a8a;
+  --status-good: #0aac23;
+  --status-critical: #dc3c3d;
   --radius: 10px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text-primary);
@@ -145,6 +148,44 @@ legend { font-weight: 500; margin-bottom: 0.3rem; }
 .table-view table { border-collapse: collapse; margin-top: 0.5rem; width: 100%; }
 .table-view th, .table-view td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); }
 .table-view .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- dashboard ---------- */
+.nav-link { color: var(--text-primary); text-decoration: none; font-weight: 500; }
+.nav-link:hover { color: var(--accent); }
+.dash-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.dash-head p { margin: 0; }
+.provider-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.provider-card { border-top: 4px solid var(--border); }
+.provider-card.down { background: color-mix(in srgb, var(--status-critical) 6%, var(--surface-1)); }
+.provider-title { display: flex; justify-content: space-between; align-items: center; }
+.provider-title h2 { margin: 0; font-size: 1.3rem; }
+.health { display: inline-flex; gap: 0.3rem; align-items: center; font-weight: 600; font-size: 0.9rem; padding: 0.1rem 0.6rem; border-radius: 999px; color: #ffffff; }
+.health-up { background: var(--status-good); }
+.health-down { background: var(--status-critical); }
+.serving { margin: 0.4rem 0 0; font-weight: 600; font-size: 0.9rem; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0.75rem 0 0; }
+.kv dt { color: var(--text-secondary); }
+.kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.tile { padding: 0.9rem 1rem; }
+.tile-label { color: var(--text-secondary); font-size: 0.85rem; }
+.tile-value { font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.legend, .share-labels { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0; padding: 0; font-size: 0.9rem; }
+.legend li, .share-labels li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.share-bar { display: flex; gap: 2px; height: 22px; margin: 0.5rem 0 0.6rem; background: var(--surface-1); }
+.share-seg { min-width: 4px; }
+.share-seg:first-child { border-radius: 4px 0 0 4px; }
+.share-seg:last-child { border-radius: 0 4px 4px 0; }
+.share-seg:only-child { border-radius: 4px; }
+.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 0.5rem; }
+.chart-head h2 { margin: 0; }
+.chart-svg { width: 100%; height: auto; display: block; margin: 0.4rem 0 1rem; overflow: visible; }
+.chart-svg .grid { stroke: var(--border); stroke-width: 1; }
+.chart-svg text { fill: var(--text-secondary); font-size: 11px; }
+.chart-svg .hit { fill: transparent; }
+.chart-svg .col:hover .hit, .chart-svg .hit:hover { fill: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+.events { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 
 /* phones: provider indicator gets its own line, long names are hidden */
 @media (max-width: 480px) {

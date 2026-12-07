@@ -4,8 +4,9 @@
  * the Cloudflare Worker in production.
  */
 import type { Poll, PollResults, PublicUser, Role, Vote } from '@cloudduel/core';
+import type { EdgeStatus } from '@cloudduel/edge';
 
-export type { Poll, PollResults, PublicUser, Role, Vote };
+export type { EdgeStatus, Poll, PollResults, PublicUser, Role, Vote };
 
 export class ApiError extends Error {
   constructor(
@@ -86,6 +87,18 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(res.status, err?.code ?? `HTTP_${res.status}`, err?.message ?? `Request failed (${res.status})`);
   }
   return data as T;
+}
+
+/** Edge router status for the dashboard. Not counted as API traffic. */
+export async function fetchEdgeStatus(): Promise<EdgeStatus> {
+  let res: Response;
+  try {
+    res = await fetch('/edge/status', { cache: 'no-store' });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Cannot reach the edge router.');
+  }
+  if (!res.ok) throw new ApiError(res.status, `HTTP_${res.status}`, `Edge status unavailable (${res.status})`);
+  return (await res.json()) as EdgeStatus;
 }
 
 export interface AuthResult {

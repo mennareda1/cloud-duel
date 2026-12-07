@@ -220,7 +220,12 @@ export async function ensureTable(options: DynamoRepositoryOptions, attempts = 2
         return 'exists';
       } catch (err) {
         if (isNamed(err, 'ResourceNotFoundException')) {
-          await client.send(new CreateTableCommand(tableDefinition(options.tableName)));
+          try {
+            await client.send(new CreateTableCommand(tableDefinition(options.tableName)));
+          } catch (createErr) {
+            // Another server created it at the same moment: fine, just wait for it.
+            if (!isNamed(createErr, 'ResourceInUseException')) throw createErr;
+          }
           await waitUntilTableExists({ client, maxWaitTime: 30 }, { TableName: options.tableName });
           return 'created';
         }

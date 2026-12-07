@@ -13,6 +13,9 @@ export function Layout({ children }: { children: ReactNode }) {
           CloudDuel
         </Link>
         <ServedBy />
+        <Link to="/dashboard" className="nav-link">
+          Dashboard
+        </Link>
         {user && (
           <div className="userbox">
             <span className="user-name">{user.name}</span>

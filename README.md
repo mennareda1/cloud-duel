@@ -65,6 +65,27 @@ npm run db:down            # stop and remove the local containers
 
 The API is documented in [docs/api.md](docs/api.md).
 
+### Local multi-cloud simulation
+
+`npm run up` starts a full simulation of the production setup on one PC:
+
+```
+browser ──> edge router (localhost:3000) ──> api-aws   (localhost:3001)
+                                        └──> api-azure (localhost:3002) ──> DynamoDB Local
+```
+
+- The **edge router** (`edge/worker`) is the same code that becomes the Cloudflare Worker in Phase 5. It checks both providers' health every 5 s, splits traffic between them, and retries on the other provider when one fails.
+- `api-aws` and `api-azure` run the same API and label their responses `aws` / `azure`. Locally they share one database; in the cloud each has its own.
+- The **dashboard** is at http://localhost:5173/dashboard while `npm run dev` is running.
+
+Failover demo (two terminals):
+
+```powershell
+.\scripts\traffic.ps1 -Seconds 60          # terminal 1: steady traffic, prints which provider answers
+docker compose stop api-azure              # terminal 2: simulate an Azure outage
+docker compose start api-azure             # ...and bring it back
+```
+
 Deployment instructions will be added as each phase is completed.
 
 ## Cost and safety rules

@@ -6,17 +6,18 @@
     "app/core",
     "app/storage/dynamodb",
     "app/adapters/local-express",
-    "app/frontend"
+    "app/frontend",
+    "edge/worker"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "build:libs": "npm run build -w @cloudduel/core -w @cloudduel/storage-dynamodb",
+    "build:libs": "npm run build -w @cloudduel/core -w @cloudduel/storage-dynamodb -w @cloudduel/edge",
     "typecheck": "npm run build:libs && npm run typecheck --workspaces --if-present",
     "test": "npm run build:libs && npm run test --workspaces --if-present",
     "test:integration": "npm run build:libs && npm run test:integration --workspaces --if-present",
-    "up": "docker compose up -d --build",
-    "dev": "npm run build -w @cloudduel/core && npm run dev -w @cloudduel/frontend",
-    "logs": "docker compose logs -f api",
+    "up": "docker compose up -d --build --remove-orphans",
+    "dev": "npm run build:libs && npm run dev -w @cloudduel/frontend",
+    "logs": "docker compose logs -f edge api-aws api-azure",
     "smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-test.ps1",
     "db:up": "docker compose up -d dynamodb",
     "db:down": "docker compose down"

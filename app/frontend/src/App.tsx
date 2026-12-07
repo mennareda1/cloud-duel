@@ -2,6 +2,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { AuthProvider, homeFor, RequireAuth, useAuth } from './auth';
 import { Layout } from './components/Layout';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
+import { DashboardPage } from './pages/DashboardPage';
 import { LecturerHome, LecturerPollPage } from './pages/LecturerPages';
 import { JoinPage, StudentHome, StudentPollPage } from './pages/StudentPages';
 
@@ -35,6 +36,8 @@ export function App() {
             <Route path="/student" element={<RequireAuth role="student"><StudentHome /></RequireAuth>} />
             <Route path="/join/:code" element={<RequireAuth role="student"><JoinPage /></RequireAuth>} />
             <Route path="/poll/:id" element={<RequireAuth role="student"><StudentPollPage /></RequireAuth>} />
+
+            <Route path="/dashboard" element={<DashboardPage />} />
 
             <Route path="*" element={<NotFound />} />
           </Routes>

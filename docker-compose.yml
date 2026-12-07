@@ -1,8 +1,34 @@
-# Local development services.
-#   Start everything:  npm run up        (builds the API image, then starts)
-#   API logs:          npm run logs
-#   Stop:              npm run db:down
+# Local development: a full multi-cloud SIMULATION on one PC.
+#
+#   browser ──> edge (router, port 3000) ──> api-aws   (port 3001)
+#                                       └──> api-azure (port 3002)
+#                                                 └──> dynamodb (shared, port 8000)
+#
+# api-aws and api-azure run the same code and label their responses
+# "aws" / "azure". Locally they SHARE one database; in the cloud each provider
+# has its own database plus background sync (Phase 5).
+#
+#   Start everything:   npm run up
+#   Simulate an outage: docker compose stop api-azure    (start it again with: docker compose start api-azure)
+#   Logs:               npm run logs
+#   Stop everything:    npm run db:down
 name: cloudduel
+
+x-api: &api
+  build:
+    context: .
+    dockerfile: app/adapters/local-express/Dockerfile
+  image: cloudduel-api
+  depends_on:
+    - dynamodb
+  restart: unless-stopped
+
+x-api-env: &api-env
+  PORT: "3000"
+  DYNAMODB_ENDPOINT: http://dynamodb:8000
+  DYNAMODB_TABLE: cloudduel
+  AWS_REGION: us-east-1
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the .env file (see .env.example)}
 
 services:
   # Amazon's official DynamoDB emulator. Free, runs entirely on this PC.
@@ -14,20 +40,39 @@ services:
       - "127.0.0.1:8000:8000" # reachable only from this PC, not the network
     restart: unless-stopped
 
-  # The CloudDuel API (Express adapter) using DynamoDB Local.
-  api:
+  # Stand-in for the AWS deployment.
+  api-aws:
+    <<: *api
+    environment:
+      <<: *api-env
+      PROVIDER: aws
+    ports:
+      - "127.0.0.1:3001:3000"
+
+  # Stand-in for the Azure deployment.
+  api-azure:
+    <<: *api
+    environment:
+      <<: *api-env
+      PROVIDER: azure
+    ports:
+      - "127.0.0.1:3002:3000"
+
+  # The edge router (becomes the Cloudflare Worker in Phase 5).
+  edge:
     build:
       context: .
-      dockerfile: app/adapters/local-express/Dockerfile
+      dockerfile: edge/worker/Dockerfile
     environment:
-      PROVIDER: local
       PORT: "3000"
-      DYNAMODB_ENDPOINT: http://dynamodb:8000 # "dynamodb" = the service above
-      DYNAMODB_TABLE: cloudduel
-      AWS_REGION: us-east-1
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the .env file (see .env.example)}
+      EDGE_PROVIDERS: aws=http://api-aws:3000,azure=http://api-azure:3000
+      EDGE_WEIGHTS: aws=50,azure=50
+      EDGE_MODE: split # "split" = share traffic; "failover" = all to aws unless it is down
+      EDGE_HEALTH_INTERVAL_MS: "5000"
+      EDGE_ENVIRONMENT: local-simulation
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
-      - dynamodb
+      - api-aws
+      - api-azure
     restart: unless-stopped

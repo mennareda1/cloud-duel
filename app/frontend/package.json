@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@cloudduel/core": "*",
+    "@cloudduel/edge": "*",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

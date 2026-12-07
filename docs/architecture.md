@@ -138,6 +138,19 @@ Docker Compose runs:
 
 `npx wrangler dev` runs the Worker locally. It can route between two local API instances to rehearse failover with no cloud costs.
 
+### Local simulation results (Phase 2, 2026-12-07)
+
+Measured on one PC with Docker. Two API containers stood in for AWS and Azure, sharing DynamoDB Local; the edge router split traffic 50/50.
+
+| Test | Result |
+|---|---|
+| 198 health requests at ~6–8 req/s; `api-azure` stopped mid-run, then restarted | **0 failed**, 1 retried on the other provider |
+| Time to mark the stopped provider down | about 6 s (2 consecutive failures; 5 s health-check interval plus failures seen on real requests) |
+| Time to bring it back after restart | within one health-check interval (about 5 s) |
+| Worst-case delay for one user during the switch | about 5 s: the one request already sent to the stopped provider waited for the 5 s request timeout, then was retried |
+
+Trade-off: a shorter request timeout would shorten that one slow request, but would wrongly fail slow serverless cold starts. We'll revisit it with cloud measurements in Phase 8.
+
 ## 11. Decision log
 
 | # | Decision | Reason |
@@ -150,3 +163,7 @@ Docker Compose runs:
 | D6 | Frontend served by the Cloudflare Worker | Pages stay available when either provider is down |
 | D7 | SSM Parameter Store instead of Secrets Manager | Free; Secrets Manager costs $0.40 per secret per month |
 | D8 | TypeScript on Node.js 22 | One language for Lambda, Azure Functions and Workers |
+| D9 | Shared HTTP layer in `core`; each cloud has a thin adapter | Identical API on every cloud, which keeps the comparison fair |
+| D10 | Edge router written against standard `Request`/`Response`/`fetch` | The same code runs locally in Node and in Cloudflare Workers |
+| D11 | Retry once on the other provider, only when safe (connection refused, GET, or vote) | Avoids creating duplicate polls when a timed-out request actually succeeded |
+| D12 | Response times exclude failed attempts | A 5 s timeout measures the outage, not provider speed; failures are counted separately |

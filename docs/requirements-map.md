@@ -22,10 +22,10 @@ Status key: ⬜ planned · 🟨 in progress · ✅ done and verified
 
 | Feature | Phase | Status |
 |---|---|---|
-| Lecturer: register and log in; create polls; generate join code and QR code; open and close polls; view live results | 2 | ⬜ |
-| Student: register and log in; join by code or QR code; vote; view results | 2 | ⬜ |
-| Dashboard: provider availability, active provider, request counts, response times, traffic split | 2, 5 | ⬜ |
-| Health checks, failover, `X-Served-By` header | 5 | ⬜ |
+| Lecturer: register and log in; create polls; generate join code and QR code; open and close polls; view live results | 2 | ✅ local |
+| Student: register and log in; join by code or QR code; vote; view results | 2 | ✅ local |
+| Dashboard: provider availability, active provider, request counts, response times, traffic split | 2, 5 | ✅ local simulation |
+| Health checks, failover, `X-Served-By` header | 5 | 🟨 working in local simulation; cloud in Phase 5 |
 | Background database sync between AWS and Azure | 5 | ⬜ |
 | k6 tests: concurrent voting, latency, throughput, errors, failover | 8 | ⬜ |
 | Safe teardown (`terraform destroy`) | 6 | ⬜ |

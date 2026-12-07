@@ -15,3 +15,20 @@ output "aws_lambda_function" {
 output "aws_dynamodb_table" {
   value = module.aws_app.table_name
 }
+
+output "azure_api_url" {
+  description = "Public HTTPS address of the Azure API (test with /api/health)."
+  value       = module.azure_app.api_url
+}
+
+output "azure_function_app" {
+  value = module.azure_app.function_app_name
+}
+
+output "azure_app_insights_url" {
+  value = module.azure_app.app_insights_url
+}
+
+output "azure_cosmos_account" {
+  value = module.azure_app.cosmos_account_name
+}

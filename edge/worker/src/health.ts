@@ -57,6 +57,16 @@ export class HealthTracker {
     if (s.healthy && s.consecutiveFailures >= this.unhealthyAfter) this.change(s, false, reason);
   }
 
+  /**
+   * Take over the health state decided elsewhere (the shared Durable Object
+   * on Cloudflare). No events are added: the shared state already has them.
+   */
+  adopt(providers: ProviderHealth[]): void {
+    for (const p of providers) {
+      if (this.state.has(p.name)) this.state.set(p.name, { ...p });
+    }
+  }
+
   snapshot(): { providers: ProviderHealth[]; events: HealthEvent[] } {
     return {
       providers: [...this.state.values()].map((s) => ({ ...s })),

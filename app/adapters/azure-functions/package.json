@@ -1,0 +1,23 @@
+{
+  "name": "@cloudduel/azure-functions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CloudDuel API as an Azure Function (HTTP trigger, Flex Consumption)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/bundle.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --exclude \"**/*.int.test.ts\"",
+    "test:integration": "npm run build && vitest run int.test"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.17.1",
+    "@azure/identity": "^4.14.1",
+    "@azure/keyvault-secrets": "^4.12.0",
+    "@cloudduel/core": "*",
+    "@cloudduel/storage-cosmos": "*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

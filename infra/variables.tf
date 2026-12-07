@@ -10,6 +10,23 @@ variable "aws_region" {
   default     = "eu-north-1" # Stockholm
 }
 
+variable "azure_subscription_id" {
+  description = "Azure subscription that contains the resource group. Set it in terraform.tfvars."
+  type        = string
+}
+
+variable "azure_resource_group" {
+  description = "EXISTING Azure resource group to deploy into (never created or deleted by Terraform)."
+  type        = string
+  default     = "cloud"
+}
+
+variable "azure_location" {
+  description = "Azure region for CloudDuel resources. Sweden Central pairs with AWS eu-north-1 (Stockholm)."
+  type        = string
+  default     = "swedencentral"
+}
+
 variable "alert_email" {
   description = "Email address that receives monitoring alerts. Set it in terraform.tfvars (git-ignored)."
   type        = string

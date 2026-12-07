@@ -1,0 +1,4 @@
+# Files in dist/ that Cloudflare should NOT publish.
+# (_headers is read by Cloudflare as configuration and never served.)
+*.map
+.assetsignore

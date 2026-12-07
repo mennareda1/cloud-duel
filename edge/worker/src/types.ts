@@ -51,6 +51,26 @@ export interface TimelineBucket {
   avgMs: Record<string, number | null>;
 }
 
+/**
+ * One thing the router noticed. Applied to local state immediately and, on
+ * Cloudflare, also sent to the shared Durable Object so every Worker copy
+ * and the dashboard see the same health and metrics.
+ */
+export type Observation =
+  | {
+      type: 'attempt';
+      at: number;
+      provider: string;
+      ms: number;
+      /** Counted as a successful request (latency recorded). */
+      ok: boolean;
+      /** Did this attempt show the provider is up (true) or down (false)? */
+      healthy: boolean;
+      reason?: string;
+    }
+  | { type: 'retry'; at: number }
+  | { type: 'unrouted'; at: number };
+
 export interface EdgeStatus {
   environment: string;
   mode: RoutingMode;

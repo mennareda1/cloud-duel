@@ -36,10 +36,10 @@ export class Metrics {
    * attempt's time (e.g. a 5 s timeout) measures the outage, not the
    * provider's speed, and is already counted as an error.
    */
-  record(provider: string, ms: number, ok: boolean): void {
+  record(provider: string, ms: number, ok: boolean, at = this.now()): void {
     const t = this.totals.get(provider) ?? { requests: 0, errors: 0, samples: [] };
     t.requests++;
-    const b = this.currentBucket();
+    const b = this.bucketFor(at);
     b.requests.set(provider, (b.requests.get(provider) ?? 0) + 1);
 
     if (ok) {
@@ -47,7 +47,7 @@ export class Metrics {
       if (t.samples.length > MAX_SAMPLES) t.samples.shift();
       b.latencySum.set(provider, (b.latencySum.get(provider) ?? 0) + ms);
       b.latencyCount.set(provider, (b.latencyCount.get(provider) ?? 0) + 1);
-      this.lastServed = { provider, at: this.now() };
+      if (!this.lastServed || at >= this.lastServed.at) this.lastServed = { provider, at };
     } else {
       t.errors++;
       b.errors++;
@@ -88,14 +88,20 @@ export class Metrics {
     return out;
   }
 
-  private currentBucket(): Bucket {
-    const t = Math.floor(this.now() / this.bucketMs) * this.bucketMs;
-    let b = this.buckets[this.buckets.length - 1];
-    if (!b || b.t !== t) {
-      b = { t, requests: new Map(), latencySum: new Map(), latencyCount: new Map(), errors: 0 };
-      this.buckets.push(b);
-      while (this.buckets.length > this.maxBuckets) this.buckets.shift();
-    }
+  /**
+   * The bucket for time `at`. Usually the newest one; on Cloudflare,
+   * observations arrive in batches a few seconds late, so they may belong
+   * to an earlier bucket. Buckets are kept sorted by time.
+   */
+  private bucketFor(at: number): Bucket {
+    const t = Math.floor(at / this.bucketMs) * this.bucketMs;
+    const existing = this.buckets.find((x) => x.t === t);
+    if (existing) return existing;
+    const b: Bucket = { t, requests: new Map(), latencySum: new Map(), latencyCount: new Map(), errors: 0 };
+    const index = this.buckets.findIndex((x) => x.t > t);
+    if (index === -1) this.buckets.push(b);
+    else this.buckets.splice(index, 0, b);
+    while (this.buckets.length > this.maxBuckets) this.buckets.shift();
     return b;
   }
 }

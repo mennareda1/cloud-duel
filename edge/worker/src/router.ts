@@ -1,11 +1,13 @@
 import { checkProvider, describeError, HealthTracker } from './health.js';
 import { Metrics } from './metrics.js';
-import type { EdgeConfig, EdgeStatus, ProviderConfig } from './types.js';
+import type { EdgeConfig, EdgeStatus, Observation, ProviderConfig } from './types.js';
 
 export interface RouterDeps {
   fetch: typeof fetch;
   now: () => number;
   random: () => number; // 0..1, for weighted split; replaceable in tests
+  /** Also called with every observation (Cloudflare: forwarded to the shared Durable Object). */
+  observe?: (o: Observation) => void;
 }
 
 /** Provider overload/outage statuses: count against health and may be retried. */
@@ -89,6 +91,22 @@ export class EdgeRouter {
     };
   }
 
+  /** Apply an observation to this router's health and metrics. */
+  ingest(o: Observation): void {
+    if (o.type === 'retry') this.metrics.retries++;
+    else if (o.type === 'unrouted') this.metrics.unrouted++;
+    else {
+      if (o.healthy) this.health.recordSuccess(o.provider);
+      else this.health.recordFailure(o.provider, o.reason ?? 'request failed', false);
+      this.metrics.record(o.provider, o.ms, o.ok, o.at);
+    }
+  }
+
+  private observe(o: Observation): void {
+    this.ingest(o);
+    this.deps.observe?.(o);
+  }
+
   /** Providers in the order to try them. Healthy ones first. */
   pickOrder(): ProviderConfig[] {
     const healthy = this.config.providers.filter((p) => this.health.isHealthy(p.name));
@@ -125,10 +143,10 @@ export class EdgeRouter {
         const ms = this.deps.now() - started;
 
         if (OUTAGE_STATUSES.has(res.status)) {
-          this.health.recordFailure(provider.name, `request returned ${res.status}`, false);
-          this.metrics.record(provider.name, ms, false);
+          const at = this.deps.now();
+          this.observe({ type: 'attempt', at, provider: provider.name, ms, ok: false, healthy: false, reason: `request returned ${res.status}` });
           if (canRetry && idempotent) {
-            this.metrics.retries++;
+            this.observe({ type: 'retry', at });
             await res.body?.cancel();
             continue;
           }
@@ -137,24 +155,23 @@ export class EdgeRouter {
         }
 
         // 2xx-4xx are real answers; a 500 is an application bug, not an outage.
-        this.health.recordSuccess(provider.name);
-        this.metrics.record(provider.name, ms, res.status < 500);
+        this.observe({ type: 'attempt', at: this.deps.now(), provider: provider.name, ms, ok: res.status < 500, healthy: true });
         return withEdgeHeaders(res, provider.name, attempt > 0, ms);
       } catch (err) {
         const ms = this.deps.now() - started;
         const reason = describeError(err);
-        this.health.recordFailure(provider.name, reason, false);
-        this.metrics.record(provider.name, ms, false);
+        const at = this.deps.now();
+        this.observe({ type: 'attempt', at, provider: provider.name, ms, ok: false, healthy: false, reason });
         const timedOut = reason === 'timed out';
         if (canRetry && (idempotent || !timedOut)) {
-          this.metrics.retries++;
+          this.observe({ type: 'retry', at });
           continue;
         }
         break;
       }
     }
 
-    this.metrics.unrouted++;
+    this.observe({ type: 'unrouted', at: this.deps.now() });
     if (lastFailure) return withEdgeHeaders(lastFailure, candidates.at(-1)?.name ?? 'none', candidates.length > 1, 0);
     return json(502, {
       error: { code: 'NO_PROVIDER_AVAILABLE', message: 'The service is temporarily unavailable. Please try again.' },

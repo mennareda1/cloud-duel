@@ -3,5 +3,7 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  // worker.ts uses Cloudflare's types instead of Node's: see tsconfig.worker.json
+  "exclude": ["src/worker.ts"]
 }

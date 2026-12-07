@@ -16,6 +16,14 @@ terraform {
       source  = "hashicorp/random" # generates the shared JWT secret
       version = "~> 3.9"
     }
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 5.16"
+    }
+    time = {
+      source  = "hashicorp/time" # short waits for Azure role assignments to take effect
+      version = "~> 0.14"
+    }
   }
 
   # State is kept in a local file (infra/terraform.tfstate, git-ignored).

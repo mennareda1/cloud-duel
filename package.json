@@ -5,14 +5,16 @@
   "workspaces": [
     "app/core",
     "app/storage/dynamodb",
+    "app/storage/cosmos",
     "app/adapters/local-express",
     "app/adapters/aws-lambda",
+    "app/adapters/azure-functions",
     "app/frontend",
     "edge/worker"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "build:libs": "npm run build -w @cloudduel/core -w @cloudduel/storage-dynamodb -w @cloudduel/edge",
+    "build:libs": "npm run build -w @cloudduel/core -w @cloudduel/storage-dynamodb -w @cloudduel/storage-cosmos -w @cloudduel/edge",
     "typecheck": "npm run build:libs && npm run typecheck --workspaces --if-present",
     "test": "npm run build:libs && npm run test --workspaces --if-present",
     "test:integration": "npm run build:libs && npm run test:integration --workspaces --if-present",
@@ -21,7 +23,8 @@
     "logs": "docker compose logs -f edge api-aws api-azure",
     "smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-test.ps1",
     "db:up": "docker compose up -d dynamodb",
-    "db:down": "docker compose down"
+    "cosmos:up": "docker compose --profile cosmos up -d cosmos",
+    "db:down": "docker compose --profile cosmos down"
   },
   "engines": {
     "node": ">=22"

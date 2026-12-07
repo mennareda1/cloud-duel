@@ -21,3 +21,16 @@ module "aws_app" {
   api_rate_limit     = var.api_rate_limit
   api_burst_limit    = var.api_burst_limit
 }
+
+module "azure_app" {
+  source = "./modules/azure_app"
+
+  name                 = var.project_name
+  resource_group_name  = var.azure_resource_group
+  location             = var.azure_location
+  jwt_secret           = random_password.jwt_secret.result
+  alert_email          = var.alert_email
+  function_package_dir = "${path.root}/../app/adapters/azure-functions/dist/function"
+  instance_memory_mb   = var.aws_lambda_memory_mb # same memory on both clouds
+  budget_start_date    = formatdate("YYYY-MM-01'T'00:00:00Z", plantimestamp())
+}

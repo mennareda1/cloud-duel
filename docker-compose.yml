@@ -40,6 +40,17 @@ services:
       - "127.0.0.1:8000:8000" # reachable only from this PC, not the network
     restart: unless-stopped
 
+  # Microsoft's Cosmos DB emulator (Linux "vNext" version), for testing the
+  # Azure storage code. Started only on request: npm run cosmos:up
+  # Data explorer: http://localhost:1234
+  cosmos:
+    profiles: ["cosmos"]
+    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-preview
+    ports:
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:1234:1234"
+    restart: unless-stopped
+
   # Stand-in for the AWS deployment.
   api-aws:
     <<: *api

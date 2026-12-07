@@ -51,3 +51,6 @@ loadtest/results/raw/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Terraform build artifacts (Lambda zip)
+.build/

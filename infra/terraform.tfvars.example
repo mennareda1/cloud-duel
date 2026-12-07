@@ -1,0 +1,6 @@
+# Copy this file to terraform.tfvars (same folder) and fill in your values.
+# terraform.tfvars is git-ignored, so your email is not committed.
+#
+#   Copy-Item infra\terraform.tfvars.example infra\terraform.tfvars
+
+alert_email = "you@example.com"

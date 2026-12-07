@@ -1,0 +1,12 @@
+# Local development services. Start: npm run db:up   Stop: npm run db:down
+name: cloudduel
+
+services:
+  # Amazon's official DynamoDB emulator. Free, runs entirely on this PC.
+  # -inMemory: data is lost when the container stops (fine for development).
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-inMemory"]
+    ports:
+      - "127.0.0.1:8000:8000" # reachable only from this PC, not the network
+    restart: unless-stopped

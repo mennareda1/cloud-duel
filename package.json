@@ -3,12 +3,16 @@
   "private": true,
   "description": "CloudDuel: multi-cloud live polling platform (AWS + Azure)",
   "workspaces": [
-    "app/core"
+    "app/core",
+    "app/storage/dynamodb"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "typecheck": "npm run build -w @cloudduel/core && npm run typecheck --workspaces --if-present",
+    "test": "npm run build -w @cloudduel/core && npm run test --workspaces --if-present",
+    "test:integration": "npm run build -w @cloudduel/core && npm run test:integration --workspaces --if-present",
+    "db:up": "docker compose up -d dynamodb",
+    "db:down": "docker compose down"
   },
   "engines": {
     "node": ">=22"

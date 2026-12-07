@@ -15,6 +15,9 @@ A multi-cloud live polling platform. Lecturers create polls, students join with 
 cloud-duel/
 ├── app/
 │   ├── core/              Shared business logic (polls, votes, auth)
+│   ├── storage/
+│   │   ├── dynamodb/         DynamoDB storage (AWS + DynamoDB Local)
+│   │   └── cosmos/           Cosmos DB storage (Azure), added later
 │   ├── adapters/
 │   │   ├── aws-lambda/       Lambda entry point + DynamoDB storage
 │   │   ├── azure-functions/  Azure Functions entry point + Cosmos DB storage
@@ -43,7 +46,19 @@ cloud-duel/
 | Azure CLI | 2.93 | `az version` |
 | k6 | 2.4 | `k6 version` |
 
-Setup and deployment instructions will be added as each phase is completed.
+## Local development
+
+Run these from the repository root (`C:\cloud-duel`), using Node.js 22 (`nvm use 22`):
+
+```powershell
+npm install                # install dependencies for all packages
+npm test                   # unit tests (no Docker needed)
+npm run db:up              # start DynamoDB Local in Docker on 127.0.0.1:8000
+npm run test:integration   # storage tests against DynamoDB Local
+npm run db:down            # stop and remove the local containers
+```
+
+Deployment instructions will be added as each phase is completed.
 
 ## Cost and safety rules
 

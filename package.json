@@ -6,6 +6,7 @@
     "app/core",
     "app/storage/dynamodb",
     "app/adapters/local-express",
+    "app/adapters/aws-lambda",
     "app/frontend",
     "edge/worker"
   ],

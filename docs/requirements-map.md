@@ -34,7 +34,7 @@ Status key: ⬜ planned · 🟨 in progress · ✅ done and verified
 
 | Constraint | How it is handled |
 |---|---|
-| No payment card | Free-tier services and student credits only; services needing a card are avoided |
-| Azure subscription not yet confirmed | Checked before Phase 4; Azure work is blocked until a subscription without a card (e.g. Azure for Students) is confirmed |
-| Cost visibility | AWS Budgets alert before the first deploy; Azure cost alert on the subscription |
+| No payment card | Free-tier services and existing credits only; services needing a card are avoided |
+| Available credit | AWS: $90. Azure: up to $50 (Sponsorship subscription, resource group `cloud`, spending limit off). These are ceilings, not budgets to spend; the target is close to $0. |
+| Cost visibility | Budget alerts set well below the credit (e.g. $5 and $20) before the first deploy on each cloud |
 | Cleanup | `terraform destroy` after each test session and after the demo |

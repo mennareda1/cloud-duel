@@ -38,7 +38,7 @@ resource "azurerm_log_analytics_workspace" "main" {
   location            = var.location
   sku                 = "PerGB2018"
   retention_in_days   = 30  # retention up to 31 days is included in the price
-  daily_quota_gb      = 0.2 # hard cap on log ingestion per day (cost guard)
+  daily_quota_gb      = 0.1 # hard cap on log ingestion per day (cost guard)
   tags                = local.tags
 }
 
@@ -48,6 +48,6 @@ resource "azurerm_application_insights" "main" {
   location             = var.location
   workspace_id         = azurerm_log_analytics_workspace.main.id
   application_type     = "Node.JS"
-  daily_data_cap_in_gb = 0.2
+  daily_data_cap_in_gb = 0.1
   tags                 = local.tags
 }

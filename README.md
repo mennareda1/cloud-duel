@@ -1,0 +1,52 @@
+# CloudDuel
+
+A multi-cloud live polling platform. Lecturers create polls, students join with a code or QR code, vote, and watch results update live. The same application runs on **AWS** and **Microsoft Azure**. A **Cloudflare Worker** sends each request to a healthy provider and switches providers automatically if one fails.
+
+> University Cloud Computing project. Status: **Phase 1, setup and architecture.**
+
+## Documentation
+
+- [Architecture](docs/architecture.md): how the system works, with a diagram and the design decisions
+- [Requirements map](docs/requirements-map.md): each course requirement and how it is met
+
+## Repository layout
+
+```
+cloud-duel/
+├── app/
+│   ├── core/              Shared business logic (polls, votes, auth)
+│   ├── adapters/
+│   │   ├── aws-lambda/       Lambda entry point + DynamoDB storage
+│   │   ├── azure-functions/  Azure Functions entry point + Cosmos DB storage
+│   │   └── local-express/    Express server for local Docker runs
+│   └── frontend/          React + Vite web app
+├── edge/worker/           Cloudflare Worker: routing, health checks, metrics
+├── infra/                 Terraform root configuration
+│   └── modules/
+│       ├── aws_app/          AWS resources
+│       ├── azure_app/        Azure resources
+│       └── edge_cloudflare/  Cloudflare Worker resources
+├── loadtest/              k6 load-test scripts and results
+├── docs/                  Architecture, cost estimate, report, demo plan
+└── scripts/               PowerShell build and packaging helpers
+```
+
+## Prerequisites (Windows)
+
+| Tool | Tested version | Check with |
+|---|---|---|
+| Git | 2.49 | `git --version` |
+| Node.js / npm | 24 / 11 | `node --version` |
+| Docker Desktop | 29.4 | `docker info --format "{{.ServerVersion}}"` |
+| Terraform | 1.17 | `terraform -version` |
+| AWS CLI v2 | 2.43 | `aws --version` |
+| Azure CLI | 2.93 | `az version` |
+| k6 | 2.4 | `k6 version` |
+
+Setup and deployment instructions will be added as each phase is completed.
+
+## Cost and safety rules
+
+- Only free-tier services or student credits are used. Any resource that may cost money is explained and approved before it is created.
+- Credentials, `.env` files, `*.tfvars` and Terraform state are never committed (see `.gitignore`).
+- All cloud resources are removed after the demo with `terraform destroy`.

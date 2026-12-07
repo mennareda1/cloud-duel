@@ -1,0 +1,53 @@
+# ---------- Secrets & credentials (never commit) ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+.aws/
+.azure/
+.dev.vars
+.dev.vars.*
+
+# ---------- Terraform ----------
+# State files record real resources and can contain secrets.
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+crash.*.log
+# Real variable values (may hold secrets); commit only *.tfvars.example
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+# Plan files can contain secret values
+*.tfplan
+tfplan
+
+# ---------- Node / build output ----------
+node_modules/
+dist/
+build/
+.wrangler/
+coverage/
+*.zip
+*.tsbuildinfo
+npm-debug.log*
+
+# ---------- Local data ----------
+docker-data/
+loadtest/results/raw/
+
+# ---------- Editor / OS ----------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

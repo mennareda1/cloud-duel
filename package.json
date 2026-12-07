@@ -5,7 +5,8 @@
   "workspaces": [
     "app/core",
     "app/storage/dynamodb",
-    "app/adapters/local-express"
+    "app/adapters/local-express",
+    "app/frontend"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
@@ -14,6 +15,7 @@
     "test": "npm run build:libs && npm run test --workspaces --if-present",
     "test:integration": "npm run build:libs && npm run test:integration --workspaces --if-present",
     "up": "docker compose up -d --build",
+    "dev": "npm run build -w @cloudduel/core && npm run dev -w @cloudduel/frontend",
     "logs": "docker compose logs -f api",
     "smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-test.ps1",
     "db:up": "docker compose up -d dynamodb",

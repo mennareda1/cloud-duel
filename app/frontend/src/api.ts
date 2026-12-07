@@ -1,0 +1,110 @@
+/**
+ * Browser client for the CloudDuel API (see docs/api.md).
+ * All requests go to the same origin under /api: the Vite dev server locally,
+ * the Cloudflare Worker in production.
+ */
+import type { Poll, PollResults, PublicUser, Role, Vote } from '@cloudduel/core';
+
+export type { Poll, PollResults, PublicUser, Role, Vote };
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** Facts about each finished request; shown in the header and used by the dashboard. */
+export interface RequestInfo {
+  method: string;
+  path: string;
+  status: number;
+  ms: number;
+  provider: string | null; // X-Served-By header
+  at: number;
+}
+
+const listeners = new Set<(info: RequestInfo) => void>();
+export function onRequest(listener: (info: RequestInfo) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const TOKEN_KEY = 'cloudduel.token';
+export const tokenStore = {
+  get: (): string | null => localStorage.getItem(TOKEN_KEY),
+  set: (token: string | null) => (token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY)),
+};
+
+let onUnauthorized: (() => void) | null = null;
+/** Called when a logged-in request gets 401 (token expired): the app logs out. */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const token = tokenStore.get();
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (token) headers.authorization = `Bearer ${token}`;
+
+  const started = performance.now();
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      headers,
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check your connection and try again.');
+  }
+  const info: RequestInfo = {
+    method,
+    path,
+    status: res.status,
+    ms: Math.round(performance.now() - started),
+    provider: res.headers.get('x-served-by'),
+    at: Date.now(),
+  };
+  listeners.forEach((l) => l(info));
+
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // non-JSON response, e.g. a proxy error page
+  }
+  if (!res.ok) {
+    if (res.status === 401 && token) onUnauthorized?.();
+    const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
+    throw new ApiError(res.status, err?.code ?? `HTTP_${res.status}`, err?.message ?? `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export interface AuthResult {
+  user: PublicUser;
+  token: string;
+}
+
+export const api = {
+  register: (input: { email: string; password: string; name: string; role: Role }) =>
+    request<AuthResult>('POST', '/auth/register', input),
+  login: (input: { email: string; password: string }) => request<AuthResult>('POST', '/auth/login', input),
+  me: () => request<PublicUser>('GET', '/auth/me'),
+
+  listPolls: () => request<Poll[]>('GET', '/polls'),
+  createPoll: (input: { question: string; options: string[] }) => request<Poll>('POST', '/polls', input),
+  getPoll: (id: string) => request<Poll>('GET', `/polls/${encodeURIComponent(id)}`),
+  setStatus: (id: string, status: 'open' | 'closed') =>
+    request<Poll>('POST', `/polls/${encodeURIComponent(id)}/status`, { status }),
+  join: (code: string) => request<Poll>('GET', `/join/${encodeURIComponent(code)}`),
+  vote: (id: string, optionId: string) => request<Vote>('POST', `/polls/${encodeURIComponent(id)}/votes`, { optionId }),
+  results: (id: string) => request<PollResults>('GET', `/polls/${encodeURIComponent(id)}/results`),
+};

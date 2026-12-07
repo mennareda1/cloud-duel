@@ -56,6 +56,7 @@ One-time setup: copy `.env.example` to `.env` and set `JWT_SECRET` (the file exp
 npm install                # install dependencies for all packages
 npm test                   # unit tests (no Docker needed)
 npm run up                 # build and start the API + DynamoDB Local in Docker
+npm run dev                # start the web app at http://localhost:5173 (Ctrl+C to stop)
 npm run smoke              # end-to-end test of the running API (http://localhost:3000)
 npm run logs               # follow the API logs (Ctrl+C to stop following)
 npm run test:integration   # storage tests against DynamoDB Local

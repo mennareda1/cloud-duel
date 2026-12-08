@@ -99,7 +99,7 @@ Accounts needed: AWS (CLI signed in with `aws login`), Azure (`az login`, an exi
 ```powershell
 cd C:\cloud-duel
 # 1. Settings (once): copy the example and fill in your email and Azure subscription ID
-Copy-Item infra	erraform.tfvars.example infra	erraform.tfvars
+Copy-Item infra\terraform.tfvars.example infra\terraform.tfvars
 
 # 2. Build the code packages
 npm install

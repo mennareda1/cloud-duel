@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router';
 import { onRequest, type RequestInfo } from '../api';
 import { homeFor, useAuth } from '../auth';
 import { ConnectionBanner, Toaster } from './Feedback';
-import { LotusMark } from './Lotus';
+import { BrandMark } from './Brand';
 
 export function Layout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
@@ -11,7 +11,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="app">
       <header className="topbar">
         <Link to={user ? homeFor(user.role) : '/'} className="brand" aria-label="CloudDuel home">
-          <LotusMark className="brand-mark" />
+          <BrandMark className="brand-mark" />
           <span>
             Cloud<em>Duel</em>
           </span>

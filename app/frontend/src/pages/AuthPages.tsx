@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { Role } from '../api';
 import { homeFor, safeNext, useAuth } from '../auth';
 import { ErrorNote } from '../components/common';
-import { LotusIllustration } from '../components/Lotus';
+import { DuelIllustration } from '../components/Brand';
 
 function useAfterLogin() {
   const [params] = useSearchParams();
@@ -149,7 +149,7 @@ function AuthShell({ children }: { children: ReactNode }) {
             Ask a question. <em>Watch the room answer.</em>
           </h2>
         </div>
-        <LotusIllustration className="hero-lotus" />
+        <DuelIllustration className="hero-art" />
         <ul className="hero-points">
           <li>Join with a six-letter code or a QR scan</li>
           <li>Runs on AWS and Azure side by side</li>

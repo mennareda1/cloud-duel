@@ -91,10 +91,41 @@ resource "azurerm_function_app_flex_consumption" "api" {
     COSMOS_ENDPOINT  = azurerm_cosmosdb_account.main.endpoint
     COSMOS_DATABASE  = azurerm_cosmosdb_sql_database.main.name
     COSMOS_CONTAINER = azurerm_cosmosdb_sql_container.items.name
+    # Cross-cloud sync (Phase 5): where to send Azure-made changes, and the
+    # name of the HMAC secret in Key Vault (the value is read by the code).
+    SYNC_TARGET_URL  = var.sync_target_url
+    SYNC_SECRET_NAME = azurerm_key_vault_secret.sync.name
+    # Connection "COSMOS" of the change-feed trigger, via the managed identity.
+    COSMOS__accountEndpoint = azurerm_cosmosdb_account.main.endpoint
+    COSMOS__credential      = "managedidentity"
+    COSMOS__clientId        = azurerm_user_assigned_identity.func.client_id
   }
 
-  zip_deploy_file = data.archive_file.func.output_path
+  # The code is uploaded by terraform_data.func_code below, not here: the
+  # provider's built-in zip upload failed with "deployment service not ready"
+  # on a brand-new Flex app; the Azure CLI upload retries instead.
 
   tags       = local.tags
   depends_on = [time_sleep.func_rbac]
+}
+
+# Upload the code package whenever it changes (needs the Azure CLI and
+# PowerShell on the machine running Terraform; see infra/scripts).
+resource "terraform_data" "func_code" {
+  triggers_replace = [
+    data.archive_file.func.output_base64sha256,
+    azurerm_function_app_flex_consumption.api.id,
+  ]
+
+  provisioner "local-exec" {
+    interpreter = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
+    command     = "${path.root}/scripts/deploy-function.ps1"
+    environment = {
+      RESOURCE_GROUP = local.rg
+      FUNCTION_APP   = azurerm_function_app_flex_consumption.api.name
+      ZIP_PATH       = abspath(data.archive_file.func.output_path)
+    }
+  }
+
+  depends_on = [azurerm_role_assignment.func_kv_sync, azurerm_cosmosdb_sql_container.leases]
 }

@@ -18,6 +18,10 @@ export interface FunctionConfig {
   cosmosContainer: string;
   /** Emulator key: local tests only. In Azure, the managed identity is used. */
   cosmosKey: string | undefined;
+  /** Key Vault secret name of the cross-cloud sync secret (no sync endpoint if unset). */
+  syncSecretName: string | undefined;
+  /** Sync secret directly (local tests only). */
+  syncSecret: string | undefined;
 }
 
 export function loadFunctionConfig(env: NodeJS.ProcessEnv): FunctionConfig {
@@ -36,5 +40,7 @@ export function loadFunctionConfig(env: NodeJS.ProcessEnv): FunctionConfig {
     cosmosDatabase: env.COSMOS_DATABASE ?? 'cloudduel',
     cosmosContainer: env.COSMOS_CONTAINER ?? 'items',
     cosmosKey: env.COSMOS_KEY || undefined,
+    syncSecretName: env.SYNC_SECRET_NAME || undefined,
+    syncSecret: env.SYNC_SECRET || undefined,
   };
 }

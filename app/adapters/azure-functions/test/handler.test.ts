@@ -1,3 +1,4 @@
+import { InvocationContext } from '@azure/functions';
 import { createApp, MemoryRepository } from '@cloudduel/core';
 import { describe, expect, it, vi } from 'vitest';
 import { loadFunctionConfig } from '../src/config.js';
@@ -29,6 +30,12 @@ describe('Azure Functions handler', () => {
     expect((res.headers as Record<string, string>)['x-served-by']).toBe('azure');
     expect(JSON.parse(res.body as string)).toMatchObject({ status: 'ok', provider: 'azure' });
     log.mockRestore();
+  });
+
+  it('logs through a real Azure InvocationContext without losing its object', async () => {
+    // Regression: calling a detached context.log threw inside the Azure host.
+    const res = await createHandler(async () => makeApp())(fnRequest('GET', '/api/health'), new InvocationContext());
+    expect(res.status).toBe(200);
   });
 
   it('runs a register → me flow', async () => {

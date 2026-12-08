@@ -37,6 +37,8 @@ writeFileSync(
   JSON.stringify(
     {
       version: '2.0',
+      // Needed for the Cosmos DB trigger (HTTP is built in).
+      extensionBundle: { id: 'Microsoft.Azure.Functions.ExtensionBundle', version: '[4.*, 5.0.0)' },
       extensions: { http: { routePrefix: '' } },
       logging: {
         // Sample request telemetry so a load test does not flood Application Insights (cost).

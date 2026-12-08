@@ -143,6 +143,12 @@ export default {
       return json(200, await sharedState(env).status());
     }
 
+    // Cloud-to-cloud sync is never routed from the internet (defence in depth:
+    // the endpoint also requires an HMAC signature).
+    if (url.pathname.toLowerCase().startsWith('/api/internal/')) {
+      return json(404, { error: { code: 'NOT_FOUND', message: 'Not found' } });
+    }
+
     if (url.pathname.startsWith('/api/')) {
       router ??= new EdgeRouter(edgeConfig(env), {
         fetch: workerFetch,

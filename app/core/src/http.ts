@@ -8,9 +8,17 @@
  */
 import { AuthService, toPublicUser } from './auth.js';
 import { createContext, type ServiceContext } from './context.js';
-import { AppError } from './errors.js';
+import { AppError, parse as parseSchema } from './errors.js';
 import { PollService } from './polls.js';
 import type { Repository } from './repository.js';
+import {
+  SYNC_PATH,
+  SYNC_SIGNATURE_HEADER,
+  SYNC_TIMESTAMP_HEADER,
+  syncBatchSchema,
+  verifySyncSignature,
+  type SyncResponse,
+} from './sync.js';
 import type { Principal, Provider } from './types.js';
 
 export interface AppConfig {
@@ -20,6 +28,11 @@ export interface AppConfig {
   tokenTtlSeconds?: number;
   bcryptRounds?: number;
   now?: () => Date;
+  /**
+   * Shared secret for POST /api/internal/sync (cross-cloud replication).
+   * If not set, the sync endpoint answers 404 (e.g. local development).
+   */
+  syncSecret?: string;
   /** Where unexpected errors are reported (CloudWatch / App Insights pick up console output). */
   logError?: (message: string, err: unknown) => void;
 }
@@ -29,6 +42,7 @@ export interface App {
   auth: AuthService;
   polls: PollService;
   logError: (message: string, err: unknown) => void;
+  syncSecret?: string;
 }
 
 export function createApp(config: AppConfig): App {
@@ -43,6 +57,7 @@ export function createApp(config: AppConfig): App {
     auth: new AuthService(ctx, authOptions),
     polls: new PollService(ctx),
     logError: config.logError ?? ((message, err) => console.error(message, err)),
+    ...(config.syncSecret && { syncSecret: config.syncSecret }),
   };
 }
 
@@ -70,6 +85,9 @@ interface RouteArgs {
   json: () => unknown;
   /** The logged-in user; throws 401 if the token is missing or invalid. */
   principal: () => Promise<Principal>;
+  /** Raw body text (needed to check a signature) and a header lookup. */
+  rawBody: string;
+  header: (name: string) => string | undefined;
 }
 
 interface RouteResult {
@@ -132,6 +150,26 @@ route('GET', '/api/join/:code', async ({ app, principal, params }) => ({
   data: await app.polls.joinByCode(await principal(), params.code),
 }));
 
+// Internal: changes replicated from the other cloud. Not for browsers; the
+// edge Worker also refuses to forward /api/internal/* from the internet.
+route('POST', SYNC_PATH, async ({ app, rawBody, header }) => {
+  const secret = app.syncSecret;
+  if (!secret) throw new AppError('NOT_FOUND', `No route for POST ${SYNC_PATH}`);
+  if (!verifySyncSignature(secret, header(SYNC_TIMESTAMP_HEADER), header(SYNC_SIGNATURE_HEADER), rawBody, app.ctx.now())) {
+    throw new AppError('UNAUTHORIZED', 'Invalid or expired sync signature');
+  }
+  const { changes } = parseSchema(syncBatchSchema, parseJsonBody(rawBody));
+  const result: SyncResponse = { applied: 0, stale: 0, conflict: 0 };
+  for (const change of changes) {
+    const outcome = await app.ctx.repo.applySync(change);
+    result[outcome] += 1;
+    if (outcome === 'conflict') {
+      app.logError('Sync conflict (unique email/code owned by another record)', { type: change.type, origin: change.record.originProvider });
+    }
+  }
+  return { data: result };
+});
+
 // ---------- dispatcher ----------
 
 export async function handleHttp(app: App, req: HttpRequest): Promise<HttpResponse> {
@@ -166,6 +204,8 @@ export async function handleHttp(app: App, req: HttpRequest): Promise<HttpRespon
       params: match.params,
       json: () => parseJsonBody(req.body),
       principal: () => app.auth.principalFromHeader(getHeader(req.headers, 'authorization')),
+      rawBody: req.body ?? '',
+      header: (name) => getHeader(req.headers, name),
     });
     return respond(result.status ?? 200, result.data);
   } catch (err) {

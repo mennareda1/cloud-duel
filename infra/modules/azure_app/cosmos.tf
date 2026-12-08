@@ -46,6 +46,17 @@ resource "azurerm_cosmosdb_sql_container" "items" {
   partition_key_paths = ["/pk"]
 }
 
+# Bookmark of the change-feed trigger (Azure -> AWS sync): which changes were
+# already sent. Partition key /id is what the Functions trigger requires.
+# Shares the database's free throughput, so it adds no cost.
+resource "azurerm_cosmosdb_sql_container" "leases" {
+  name                = "leases"
+  resource_group_name = local.rg
+  account_name        = azurerm_cosmosdb_account.main.name
+  database_name       = azurerm_cosmosdb_sql_database.main.name
+  partition_key_paths = ["/id"]
+}
+
 # Built-in "Cosmos DB Built-in Data Contributor": read/write items only
 # (cannot delete the database or change settings), on this database only.
 resource "azurerm_cosmosdb_sql_role_assignment" "func" {

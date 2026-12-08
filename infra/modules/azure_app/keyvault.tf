@@ -39,3 +39,18 @@ resource "azurerm_role_assignment" "func_kv_secret" {
   role_definition_name = "Key Vault Secrets User"
   principal_id         = azurerm_user_assigned_identity.func.principal_id
 }
+
+# Cross-cloud sync HMAC secret (shared with AWS SSM). Read-only for the Function.
+resource "azurerm_key_vault_secret" "sync" {
+  name         = "sync-secret"
+  value        = var.sync_secret
+  key_vault_id = azurerm_key_vault.main.id
+  content_type = "CloudDuel cross-cloud sync HMAC secret (shared with AWS)"
+  depends_on   = [time_sleep.kv_rbac]
+}
+
+resource "azurerm_role_assignment" "func_kv_sync" {
+  scope                = azurerm_key_vault_secret.sync.resource_versionless_id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.func.principal_id
+}

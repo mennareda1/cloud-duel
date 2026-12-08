@@ -32,3 +32,7 @@ output "azure_app_insights_url" {
 output "azure_cosmos_account" {
   value = module.azure_app.cosmos_account_name
 }
+
+output "aws_sync_function" {
+  value = module.aws_app.sync_function_name
+}

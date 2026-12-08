@@ -170,5 +170,66 @@ export function runRepositoryContract(name: string, makeRepo: () => Repository |
         expect(await repo.listVotes(randomUUID())).toEqual([]);
       });
     });
+
+    describe('applySync (records replicated from the other cloud)', () => {
+      const LATER = '2026-01-01T00:05:00.000Z';
+
+      it('stores new users and polls with their email / code lookups', async () => {
+        const user = makeUser({ originProvider: 'aws' });
+        const poll = makePoll({ ownerId: user.id, originProvider: 'aws' });
+        expect(await repo.applySync({ type: 'user', record: user })).toBe('applied');
+        expect(await repo.applySync({ type: 'poll', record: poll })).toBe('applied');
+        expect(await repo.getUserByEmail(user.email)).toEqual(user);
+        expect(await repo.getPollByCode(poll.code)).toEqual(poll);
+        expect(await repo.listPollsByOwner(user.id)).toEqual([poll]);
+        // The unique email still protects normal registration afterwards.
+        await expect(repo.createUser(makeUser({ email: user.email }))).rejects.toMatchObject({ code: 'CONFLICT' });
+      });
+
+      it('is idempotent: the same change twice is "stale" the second time', async () => {
+        const vote = makeVote();
+        expect(await repo.applySync({ type: 'vote', record: vote })).toBe('applied');
+        expect(await repo.applySync({ type: 'vote', record: vote })).toBe('stale');
+        expect(await repo.listVotes(vote.pollId)).toEqual([vote]);
+      });
+
+      it('replaces a record only with a newer version (last writer wins)', async () => {
+        const poll = makePoll();
+        await repo.createPoll(poll);
+        const newer: Poll = { ...poll, status: 'open', version: 2, updatedAt: LATER, originProvider: 'azure' };
+        const older: Poll = { ...poll, status: 'closed', version: 1, updatedAt: NOW };
+        expect(await repo.applySync({ type: 'poll', record: newer })).toBe('applied');
+        expect(await repo.applySync({ type: 'poll', record: older })).toBe('stale');
+        expect(await repo.getPollById(poll.id)).toEqual(newer);
+        // A normal update must now be based on the synced version.
+        await expect(repo.updatePoll({ ...newer, version: 3 }, 1)).rejects.toMatchObject({ code: 'CONFLICT' });
+        await repo.updatePoll({ ...newer, status: 'closed', version: 3 }, 2);
+        expect((await repo.getPollById(poll.id))?.status).toBe('closed');
+      });
+
+      it('breaks a same-version tie by the later updatedAt', async () => {
+        const vote = makeVote({ optionId: 'o1' });
+        await repo.putVote(vote);
+        const sameVersionLater: Vote = { ...vote, optionId: 'o2', updatedAt: LATER, originProvider: 'azure' };
+        expect(await repo.applySync({ type: 'vote', record: sameVersionLater })).toBe('applied');
+        expect(await repo.applySync({ type: 'vote', record: vote })).toBe('stale');
+        expect((await repo.getVote(vote.pollId, vote.studentId))?.optionId).toBe('o2');
+      });
+
+      it('reports a conflict when the email or join code belongs to another record', async () => {
+        const local = makeUser();
+        await repo.createUser(local);
+        const remote = makeUser({ email: local.email, originProvider: 'azure' });
+        expect(await repo.applySync({ type: 'user', record: remote })).toBe('conflict');
+        expect(await repo.getUserById(remote.id)).toBeNull();
+        expect(await repo.getUserByEmail(local.email)).toEqual(local);
+
+        const poll = makePoll();
+        await repo.createPoll(poll);
+        const clash = makePoll({ code: poll.code, originProvider: 'azure' });
+        expect(await repo.applySync({ type: 'poll', record: clash })).toBe('conflict');
+        expect(await repo.getPollByCode(poll.code)).toEqual(poll);
+      });
+    });
   });
 }

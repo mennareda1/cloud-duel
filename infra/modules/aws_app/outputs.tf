@@ -21,3 +21,7 @@ output "table_stream_arn" {
 output "jwt_secret_parameter" {
   value = aws_ssm_parameter.jwt_secret.name
 }
+
+output "sync_function_name" {
+  value = aws_lambda_function.sync.function_name
+}

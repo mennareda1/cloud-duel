@@ -49,3 +49,14 @@ variable "api_burst_limit" {
   type    = number
   default = 200
 }
+
+variable "sync_secret" {
+  description = "Shared HMAC secret for the cross-cloud sync endpoint (stored in SSM)."
+  type        = string
+  sensitive   = true
+}
+
+variable "sync_target_url" {
+  description = "Base URL of the OTHER cloud's API (Azure), where AWS-made changes are sent."
+  type        = string
+}

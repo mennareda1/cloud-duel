@@ -1,3 +1,4 @@
+import type { SyncChange, SyncOutcome } from './sync.js';
 import type { Poll, User, Vote } from './types.js';
 
 /**
@@ -13,6 +14,11 @@ import type { Poll, User, Vote } from './types.js';
  * - Return null (not an error) when a record does not exist.
  * - ping:        resolve if the database is reachable, otherwise throw
  *                (used by the /api/health endpoint for failover decisions).
+ * - applySync:   store a record received from the other cloud ONLY if it is
+ *                newer than the stored copy (see isNewer in sync.ts), keeping
+ *                the email / join-code uniqueness: return 'conflict' if that
+ *                email or code already belongs to a different record.
+ *                Must be safe to call twice with the same change ('stale').
  */
 export interface Repository {
   ping(): Promise<void>;
@@ -30,4 +36,6 @@ export interface Repository {
   putVote(vote: Vote): Promise<void>;
   getVote(pollId: string, studentId: string): Promise<Vote | null>;
   listVotes(pollId: string): Promise<Vote[]>;
+
+  applySync(change: SyncChange): Promise<SyncOutcome>;
 }

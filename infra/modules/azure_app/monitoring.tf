@@ -14,21 +14,30 @@ resource "azurerm_monitor_action_group" "email" {
 
 # Fires when the Function App returns any 5xx error within 5 minutes,
 # checked every minute. (Metric alert rules cost about $0.10 per month.)
+# Flex Consumption apps do not publish the classic Http5xx site metric, so
+# the alert watches Application Insights' request count, filtered to 5xx
+# result codes (standard metric, counted before sampling).
 resource "azurerm_monitor_metric_alert" "http5xx" {
   name                = "${var.name}-api-5xx-errors"
   resource_group_name = local.rg
-  scopes              = [azurerm_function_app_flex_consumption.api.id]
+  scopes              = [azurerm_application_insights.main.id]
   description         = "CloudDuel Azure API returned server errors (5xx). Check Application Insights."
   severity            = 2
   frequency           = "PT1M"
   window_size         = "PT5M"
 
   criteria {
-    metric_namespace = "Microsoft.Web/sites"
-    metric_name      = "Http5xx"
-    aggregation      = "Total"
+    metric_namespace = "microsoft.insights/components"
+    metric_name      = "requests/count"
+    aggregation      = "Count"
     operator         = "GreaterThanOrEqual"
     threshold        = 1
+
+    dimension {
+      name     = "request/resultCode"
+      operator = "Include"
+      values   = ["500", "502", "503", "504"]
+    }
   }
 
   action {

@@ -14,7 +14,7 @@ const outdir = join(root, 'dist', 'lambda');
 rmSync(outdir, { recursive: true, force: true });
 
 await build({
-  entryPoints: [join(root, 'src', 'handler.ts')],
+  entryPoints: [join(root, 'src', 'index.ts')], // exports handler (API) and replicator (sync)
   outfile: join(outdir, 'index.mjs'),
   bundle: true,
   platform: 'node',

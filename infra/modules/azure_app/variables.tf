@@ -61,3 +61,14 @@ variable "budget_start_date" {
   description = "First day of the current month, RFC3339 (budgets must start on the 1st)."
   type        = string
 }
+
+variable "sync_secret" {
+  description = "Shared HMAC secret for the cross-cloud sync endpoint (stored in Key Vault)."
+  type        = string
+  sensitive   = true
+}
+
+variable "sync_target_url" {
+  description = "Base URL of the OTHER cloud's API (AWS), where Azure-made changes are sent."
+  type        = string
+}

@@ -15,6 +15,10 @@ export interface LambdaConfig {
   jwtSecret: string | undefined;
   /** DynamoDB Local URL (local tests only). */
   dynamoEndpoint: string | undefined;
+  /** SSM parameter holding the cross-cloud sync secret (optional: no sync endpoint without it). */
+  syncSecretParameter: string | undefined;
+  /** Sync secret directly (local tests only). */
+  syncSecret: string | undefined;
 }
 
 export function loadLambdaConfig(env: NodeJS.ProcessEnv): LambdaConfig {
@@ -31,5 +35,7 @@ export function loadLambdaConfig(env: NodeJS.ProcessEnv): LambdaConfig {
     jwtSecretParameter,
     jwtSecret,
     dynamoEndpoint: env.DYNAMODB_ENDPOINT || undefined,
+    syncSecretParameter: env.SYNC_SECRET_PARAMETER || undefined,
+    syncSecret: env.SYNC_SECRET || undefined,
   };
 }

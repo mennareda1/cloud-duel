@@ -23,7 +23,16 @@
  */
 import { CosmosClient, type Container, type CosmosClientOptions, type PartitionKeyDefinition } from '@azure/cosmos';
 import { DefaultAzureCredential } from '@azure/identity';
-import { AppError, type Poll, type Repository, type User, type Vote } from '@cloudduel/core';
+import {
+  AppError,
+  isNewer,
+  type Poll,
+  type Repository,
+  type SyncChange,
+  type SyncOutcome,
+  type User,
+  type Vote,
+} from '@cloudduel/core';
 
 export interface CosmosRepositoryOptions {
   /** e.g. https://<account>.documents.azure.com:443/ or http://localhost:8081 (emulator) */
@@ -156,6 +165,52 @@ export class CosmosRepository implements Repository {
     return resources.map((d) => d.data);
   }
 
+  // ---------- cross-cloud sync ----------
+
+  async applySync(change: SyncChange): Promise<SyncOutcome> {
+    // Retry if another writer changed the same document between our read and write.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const outcome = await this.tryApplySync(change);
+      if (outcome !== 'retry') return outcome;
+    }
+    throw new Error(`applySync: ${change.type} kept changing during sync`);
+  }
+
+  private async tryApplySync(change: SyncChange): Promise<SyncOutcome | 'retry'> {
+    const { doc, lock } = syncDocs(change);
+    const { resource, etag } = await this.container.item(doc.id, doc.pk).read<Doc<Poll | User | Vote>>();
+
+    if (resource) {
+      if (!isNewer(change.record, resource.data)) return 'stale';
+      try {
+        await this.container.item(doc.id, doc.pk).replace(doc, { accessCondition: { type: 'IfMatch', condition: etag! } });
+        return 'applied';
+      } catch (err) {
+        if (statusOf(err) === 412) return 'retry';
+        throw err;
+      }
+    }
+
+    if (lock) {
+      try {
+        await this.container.items.create(lock.doc);
+      } catch (err) {
+        if (statusOf(err) !== 409) throw err;
+        // The email/code is taken: fine only if it already points to this record
+        // (e.g. an earlier attempt wrote the lock and then failed).
+        const owner = await this.read<Record<string, string>>(lock.doc);
+        if (owner?.[lock.field] !== lock.ownerId) return 'conflict';
+      }
+    }
+    try {
+      await this.container.items.create(doc);
+      return 'applied';
+    } catch (err) {
+      if (statusOf(err) === 409) return 'retry';
+      throw err;
+    }
+  }
+
   // ---------- helpers ----------
 
   private async read<T>(key: { pk: string; id: string }): Promise<T | null> {
@@ -178,6 +233,49 @@ export class CosmosRepository implements Repository {
       if (statusOf(err) === 409) throw new AppError('CONFLICT', conflictMessage);
       throw err;
     }
+  }
+}
+
+function syncDocs(change: SyncChange): {
+  doc: Doc<unknown>;
+  lock?: { doc: Doc<unknown>; field: string; ownerId: string };
+} {
+  switch (change.type) {
+    case 'user': {
+      const user = change.record;
+      return {
+        doc: { ...ids.user(user.id), type: 'user', data: user },
+        lock: { doc: { ...ids.email(user.email), type: 'emailLock', data: { userId: user.id } }, field: 'userId', ownerId: user.id },
+      };
+    }
+    case 'poll': {
+      const poll = change.record;
+      return {
+        doc: { ...ids.poll(poll.id), type: 'poll', data: poll },
+        lock: { doc: { ...ids.code(poll.code), type: 'codeLock', data: { pollId: poll.id } }, field: 'pollId', ownerId: poll.id },
+      };
+    }
+    case 'vote': {
+      const vote = change.record;
+      return { doc: { ...ids.vote(vote.pollId, vote.studentId), type: 'vote', data: vote } };
+    }
+  }
+}
+
+/**
+ * Turn a change-feed document into a sync change. Lock documents return null:
+ * the other cloud rebuilds its own locks from the user/poll records.
+ */
+export function syncChangeFromDocument(doc: { type?: unknown; data?: unknown }): SyncChange | null {
+  switch (doc.type) {
+    case 'user':
+      return { type: 'user', record: doc.data as User };
+    case 'poll':
+      return { type: 'poll', record: doc.data as Poll };
+    case 'vote':
+      return { type: 'vote', record: doc.data as Vote };
+    default:
+      return null;
   }
 }
 

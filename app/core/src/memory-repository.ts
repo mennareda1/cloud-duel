@@ -1,5 +1,6 @@
 import { AppError } from './errors.js';
 import type { Repository } from './repository.js';
+import { isNewer, type SyncChange, type SyncOutcome } from './sync.js';
 import type { Poll, User, Vote } from './types.js';
 
 /**
@@ -80,6 +81,44 @@ export class MemoryRepository implements Repository {
 
   async listVotes(pollId: string): Promise<Vote[]> {
     return [...(this.votes.get(pollId)?.values() ?? [])].map((v) => structuredClone(v));
+  }
+
+  async applySync(change: SyncChange): Promise<SyncOutcome> {
+    switch (change.type) {
+      case 'user': {
+        const user = change.record;
+        const existing = this.users.get(user.id);
+        if (existing) {
+          if (!isNewer(user, existing)) return 'stale';
+        } else {
+          const owner = this.userIdByEmail.get(user.email);
+          if (owner !== undefined && owner !== user.id) return 'conflict';
+          this.userIdByEmail.set(user.email, user.id);
+        }
+        this.users.set(user.id, structuredClone(user));
+        return 'applied';
+      }
+      case 'poll': {
+        const poll = change.record;
+        const existing = this.polls.get(poll.id);
+        if (existing) {
+          if (!isNewer(poll, existing)) return 'stale';
+        } else {
+          const owner = this.pollIdByCode.get(poll.code);
+          if (owner !== undefined && owner !== poll.id) return 'conflict';
+          this.pollIdByCode.set(poll.code, poll.id);
+        }
+        this.polls.set(poll.id, structuredClone(poll));
+        return 'applied';
+      }
+      case 'vote': {
+        const vote = change.record;
+        const existing = this.votes.get(vote.pollId)?.get(vote.studentId);
+        if (existing && !isNewer(vote, existing)) return 'stale';
+        await this.putVote(vote);
+        return 'applied';
+      }
+    }
   }
 }
 

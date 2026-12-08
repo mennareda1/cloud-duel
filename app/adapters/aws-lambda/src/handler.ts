@@ -50,15 +50,16 @@ export function createHandler(init: () => Promise<App>): LambdaHandler {
 
 async function initFromEnvironment(): Promise<App> {
   const config = loadLambdaConfig(process.env);
-  const jwtSecret = config.jwtSecretParameter
-    ? await loadSecretFromSsm(config.jwtSecretParameter, config.region)
-    : config.jwtSecret!;
+  const [jwtSecret, syncSecret] = await Promise.all([
+    config.jwtSecretParameter ? loadSecretFromSsm(config.jwtSecretParameter, config.region) : config.jwtSecret!,
+    config.syncSecretParameter ? loadSecretFromSsm(config.syncSecretParameter, config.region) : config.syncSecret,
+  ]);
   const repo = DynamoRepository.create({
     tableName: config.tableName,
     region: config.region,
     ...(config.dynamoEndpoint && { endpoint: config.dynamoEndpoint }),
   });
-  return createApp({ repo, provider: 'aws', jwtSecret });
+  return createApp({ repo, provider: 'aws', jwtSecret, ...(syncSecret && { syncSecret }) });
 }
 
 export const handler: LambdaHandler = createHandler(initFromEnvironment);

@@ -54,23 +54,28 @@ export function createHandler(init: () => Promise<App>): FunctionHandler {
     const req = await toHttpRequest(request);
     const res = await handleHttp(app, req);
     // One short line per request in Application Insights (no headers or bodies).
-    (context?.log ?? console.log)(JSON.stringify({ method: req.method, path: req.path, status: res.status, ms: Date.now() - started }));
+    const line = JSON.stringify({ method: req.method, path: req.path, status: res.status, ms: Date.now() - started });
+    // Call log ON the context: a detached context.log loses its object and throws.
+    if (context) context.log(line);
+    else console.log(line);
     return { status: res.status, headers: res.headers, body: res.body };
   };
 }
 
 async function initFromEnvironment(): Promise<App> {
   const config = loadFunctionConfig(process.env);
-  const jwtSecret = config.keyVaultUri
-    ? await loadSecretFromKeyVault(config.keyVaultUri, config.jwtSecretName)
-    : config.jwtSecret!;
+  const vault = config.keyVaultUri;
+  const [jwtSecret, syncSecret] = await Promise.all([
+    vault ? loadSecretFromKeyVault(vault, config.jwtSecretName) : config.jwtSecret!,
+    vault && config.syncSecretName ? loadSecretFromKeyVault(vault, config.syncSecretName) : config.syncSecret,
+  ]);
   const repo = CosmosRepository.create({
     endpoint: config.cosmosEndpoint,
     databaseId: config.cosmosDatabase,
     containerId: config.cosmosContainer,
     ...(config.cosmosKey && { key: config.cosmosKey }),
   });
-  return createApp({ repo, provider: 'azure', jwtSecret });
+  return createApp({ repo, provider: 'azure', jwtSecret, ...(syncSecret && { syncSecret }) });
 }
 
 export const handler: FunctionHandler = createHandler(initFromEnvironment);

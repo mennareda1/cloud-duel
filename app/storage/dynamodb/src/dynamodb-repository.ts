@@ -13,7 +13,16 @@ import {
   TransactWriteCommand,
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import { AppError, type Poll, type Repository, type User, type Vote } from '@cloudduel/core';
+import {
+  AppError,
+  isNewer,
+  type Poll,
+  type Repository,
+  type SyncChange,
+  type SyncOutcome,
+  type User,
+  type Vote,
+} from '@cloudduel/core';
 import { GSI1, keys, tableDefinition } from './table.js';
 
 export interface DynamoRepositoryOptions {
@@ -140,6 +149,103 @@ export class DynamoRepository implements Repository {
     });
   }
 
+  // ---------- cross-cloud sync ----------
+
+  async applySync(change: SyncChange): Promise<SyncOutcome> {
+    // Retry if another writer changed the same item between our read and write.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const outcome = await this.tryApplySync(change);
+      if (outcome !== 'retry') return outcome;
+    }
+    throw new Error(`applySync: ${change.type} kept changing during sync`);
+  }
+
+  private async tryApplySync(change: SyncChange): Promise<SyncOutcome | 'retry'> {
+    const { item, lock } = this.syncItems(change);
+    const key = { pk: item.pk as string, sk: item.sk as string };
+    const existing = await this.get<Poll | User | Vote>(key);
+
+    if (existing) {
+      if (!isNewer(change.record, existing)) return 'stale';
+      try {
+        await this.db.send(
+          new PutCommand({
+            TableName: this.table,
+            Item: item,
+            // Replace only the exact copy we compared against.
+            ConditionExpression: 'version = :v AND updatedAt = :u',
+            ExpressionAttributeValues: { ':v': existing.version, ':u': existing.updatedAt },
+          }),
+        );
+        return 'applied';
+      } catch (err) {
+        if (isNamed(err, 'ConditionalCheckFailedException')) return 'retry';
+        throw err;
+      }
+    }
+
+    if (!lock) {
+      try {
+        await this.db.send(new PutCommand({ TableName: this.table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' }));
+        return 'applied';
+      } catch (err) {
+        if (isNamed(err, 'ConditionalCheckFailedException')) return 'retry';
+        throw err;
+      }
+    }
+
+    // New user/poll: write it with its email/code lock; the lock may already
+    // exist only if it points to this same record.
+    try {
+      await this.db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            { Put: { TableName: this.table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } },
+            {
+              Put: {
+                TableName: this.table,
+                Item: lock.item,
+                ConditionExpression: `attribute_not_exists(pk) OR ${lock.field} = :id`,
+                ExpressionAttributeValues: { ':id': lock.item[lock.field] },
+              },
+            },
+          ],
+        }),
+      );
+      return 'applied';
+    } catch (err) {
+      if (isNamed(err, 'TransactionCanceledException')) {
+        const reasons = (err as { CancellationReasons?: Array<{ Code?: string }> }).CancellationReasons ?? [];
+        if (reasons[1]?.Code === 'ConditionalCheckFailed') return 'conflict';
+        if (reasons[0]?.Code === 'ConditionalCheckFailed') return 'retry';
+      }
+      throw err;
+    }
+  }
+
+  private syncItems(change: SyncChange): { item: StoredItem; lock?: { item: StoredItem; field: string } } {
+    switch (change.type) {
+      case 'user': {
+        const user = change.record;
+        return {
+          item: { ...keys.user(user.id), entity: 'user', ...user },
+          lock: { item: { ...keys.email(user.email), entity: 'emailLock', userId: user.id }, field: 'userId' },
+        };
+      }
+      case 'poll': {
+        const poll = change.record;
+        return {
+          item: this.pollItem(poll),
+          lock: { item: { ...keys.code(poll.code), entity: 'codeLock', pollId: poll.id }, field: 'pollId' },
+        };
+      }
+      case 'vote': {
+        const vote = change.record;
+        return { item: { ...keys.vote(vote.pollId, vote.studentId), entity: 'vote', ...vote } };
+      }
+    }
+  }
+
   // ---------- helpers ----------
 
   private pollItem(poll: Poll): StoredItem {
@@ -245,4 +351,22 @@ function stripKeys<T>(item: Record<string, unknown>): T {
 
 function isNamed(err: unknown, name: string): boolean {
   return typeof err === 'object' && err !== null && (err as { name?: unknown }).name === name;
+}
+
+/**
+ * Turn a table item (e.g. a DynamoDB Streams NEW_IMAGE, already unmarshalled)
+ * into a sync change. Lock items and unknown items return null: the other
+ * cloud rebuilds its own locks from the user/poll records.
+ */
+export function syncChangeFromItem(item: Record<string, unknown>): SyncChange | null {
+  switch (item.entity) {
+    case 'user':
+      return { type: 'user', record: stripKeys<User>(item) };
+    case 'poll':
+      return { type: 'poll', record: stripKeys<Poll>(item) };
+    case 'vote':
+      return { type: 'vote', record: stripKeys<Vote>(item) };
+    default:
+      return null;
+  }
 }

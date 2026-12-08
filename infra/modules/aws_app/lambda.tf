@@ -36,9 +36,9 @@ data "aws_iam_policy_document" "lambda_permissions" {
     resources = [aws_dynamodb_table.main.arn, "${aws_dynamodb_table.main.arn}/index/*"]
   }
   statement {
-    sid       = "ReadJwtSecret"
+    sid       = "ReadOwnSecrets"
     actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.jwt_secret.arn]
+    resources = [aws_ssm_parameter.jwt_secret.arn, aws_ssm_parameter.sync_secret.arn]
     # Decrypting with the AWS-managed key alias/aws/ssm is allowed by that
     # key's own policy for calls made through SSM, so no kms:* is needed.
   }
@@ -87,8 +87,9 @@ resource "aws_lambda_function" "api" {
 
   environment {
     variables = {
-      DYNAMODB_TABLE       = aws_dynamodb_table.main.name
-      JWT_SECRET_PARAMETER = aws_ssm_parameter.jwt_secret.name # the name only, not the secret
+      DYNAMODB_TABLE        = aws_dynamodb_table.main.name
+      JWT_SECRET_PARAMETER  = aws_ssm_parameter.jwt_secret.name # the name only, not the secret
+      SYNC_SECRET_PARAMETER = aws_ssm_parameter.sync_secret.name
     }
   }
 

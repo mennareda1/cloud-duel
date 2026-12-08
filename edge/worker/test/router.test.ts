@@ -78,6 +78,54 @@ describe('EdgeRouter routing', () => {
   });
 });
 
+describe('EdgeRouter session affinity (split mode)', () => {
+  const withCookie = (path: string, cookie: string) => new Request(`http://edge${path}`, { headers: { cookie } });
+
+  it('pins a new client to the provider that served it', async () => {
+    const { router } = makeRouter({ mode: 'split' }, undefined, 0.9);
+    const res = await router.handle(get('/api/health'));
+    expect(res.headers.get('x-served-by')).toBe('azure');
+    expect(res.headers.get('set-cookie')).toMatch(/^cd_route=azure; Path=\/; Max-Age=\d+; Secure; HttpOnly; SameSite=Lax$/);
+  });
+
+  it('keeps a pinned client on its provider regardless of the random split', async () => {
+    const { router, net } = makeRouter({ mode: 'split' }, undefined, 0.1); // the split alone would pick aws
+    const res = await router.handle(withCookie('/api/health', 'theme=dark; cd_route=azure'));
+    expect(res.headers.get('x-served-by')).toBe('azure');
+    expect(res.headers.get('set-cookie')).toBeNull(); // already pinned correctly
+    expect(net.calls).toHaveLength(1);
+  });
+
+  it('moves a pinned client when its provider fails, and re-pins it', async () => {
+    const net = fakeNetwork({ aws: 'ok', azure: 'refused' });
+    const { router } = makeRouter({ mode: 'split' }, net, 0.1);
+    const res = await router.handle(withCookie('/api/health', 'cd_route=azure'));
+    expect(res.headers.get('x-served-by')).toBe('aws');
+    expect(res.headers.get('set-cookie')).toMatch(/^cd_route=aws;/);
+  });
+
+  it('does not forward browser cookies to the providers', async () => {
+    let forwarded: string | null = 'not called';
+    const fetchFn = (async (_input: string, init?: RequestInit) => {
+      forwarded = new Headers(init?.headers).get('cookie');
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch;
+    const router = new EdgeRouter(
+      { providers: [{ name: 'aws', baseUrl: 'http://aws', weight: 1 }], mode: 'split', requestTimeoutMs: 1000, healthTimeoutMs: 1000, unhealthyAfter: 2, environment: 'test' },
+      { fetch: fetchFn, now: () => 0, random: () => 0 },
+    );
+    await router.handle(withCookie('/api/health', 'cd_route=aws'));
+    expect(forwarded).toBeNull();
+  });
+
+  it('ignores the cookie in failover mode', async () => {
+    const { router } = makeRouter({ mode: 'failover' });
+    const res = await router.handle(withCookie('/api/health', 'cd_route=azure'));
+    expect(res.headers.get('x-served-by')).toBe('aws');
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+});
+
 describe('EdgeRouter failover', () => {
   it('retries a GET on the other provider when the first is unreachable', async () => {
     const { router } = makeRouter({}, fakeNetwork({ aws: 'refused', azure: 'ok' }));
@@ -121,6 +169,25 @@ describe('EdgeRouter failover', () => {
     expect(res.status).toBe(502);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('NO_PROVIDER_AVAILABLE');
     expect(router.status().totals.unrouted).toBe(1);
+  });
+});
+
+describe('EdgeRouter retry of logins', () => {
+  it('retries a login on the other provider when the first answers 503 (login changes nothing)', async () => {
+    const net = fakeNetwork({ aws: 503, azure: 'ok' });
+    const { router } = makeRouter({ mode: 'failover' }, net);
+    const res = await router.handle(post('/api/auth/login', { email: 'a@b.c', password: 'x' }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-served-by')).toBe('azure');
+    expect(res.headers.get('x-edge-retried')).toBe('1');
+  });
+
+  it('does not retry a registration after a 503 (it might have been stored)', async () => {
+    const net = fakeNetwork({ aws: 503, azure: 'ok' });
+    const { router } = makeRouter({ mode: 'failover' }, net);
+    const res = await router.handle(post('/api/auth/register', { email: 'a@b.c' }));
+    expect(res.status).toBe(503);
+    expect(net.calls).toHaveLength(1);
   });
 });
 

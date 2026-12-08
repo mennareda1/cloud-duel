@@ -18,10 +18,13 @@ $ErrorActionPreference = 'Stop'
 $BaseUrl = $BaseUrl.TrimEnd('/')
 $script:failures = 0
 $script:servedBy = @{}
+# Keeps cookies between requests, like a browser (the edge Worker pins each
+# client to one cloud with a cookie, so a user reads their own writes).
+$script:session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 
 function Invoke-Api {
   param([string]$Method, [string]$Path, $Body = $null, [string]$Token = $null)
-  $params = @{ Uri = "$BaseUrl$Path"; Method = $Method; UseBasicParsing = $true; TimeoutSec = 30 }
+  $params = @{ Uri = "$BaseUrl$Path"; Method = $Method; UseBasicParsing = $true; TimeoutSec = 30; WebSession = $script:session }
   if ($Token) { $params.Headers = @{ Authorization = "Bearer $Token" } }
   if ($null -ne $Body) {
     $params.Body = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Depth 5 -Compress))

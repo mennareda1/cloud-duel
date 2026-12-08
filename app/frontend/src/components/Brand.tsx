@@ -91,7 +91,6 @@ export function DuelIllustration({ className }: { className?: string }) {
         <path d="M100 66C112 56 128 56 140 66" markerEnd="url(#cd-arrow)" />
         <path d="M140 96C128 106 112 106 100 96" markerEnd="url(#cd-arrow)" />
       </g>
-      <text x="120" y="85" textAnchor="middle" fontSize="9" fontWeight="700" fill={CREAM} opacity="0.9" fontFamily="Inter Variable, system-ui, sans-serif">sync</text>
       <Sparkle className="twinkle" x={214} y={26} r={7} />
       <Sparkle className="twinkle twinkle-late" x={24} y={30} r={4.5} fill={AWS} />
       <Sparkle className="twinkle" x={120} y={30} r={3.5} />

@@ -53,14 +53,13 @@ export function BrandMark({ className }: { className?: string }) {
 }
 
 /** A single cloud with its own results, for the sign-in scene. */
-function SceneCloud({ x, y, fill, bars, label }: { x: number; y: number; fill: string; bars: number[]; label: string }) {
+function SceneCloud({ x, y, fill, bars }: { x: number; y: number; fill: string; bars: number[] }) {
   return (
     <g transform={`translate(${x} ${y}) scale(1.9)`}>
       <g fill={fill}><CloudShape /></g>
       <g fill={INK}>
         {bars.map((h, i) => <rect key={i} x={21.5 + i * 7.9} y={45 - h} width="5.2" height={h} rx="1.3" />)}
       </g>
-      <text x="32" y="58" textAnchor="middle" fontSize="6.2" fontWeight="700" fill={CREAM} letterSpacing="0.6" fontFamily="Inter Variable, system-ui, sans-serif">{label}</text>
     </g>
   );
 }
@@ -79,14 +78,14 @@ function Sparkle({ x, y, r, fill = CREAM, className }: { x: number; y: number; r
 /** Sign-in scene: AWS and Azure clouds, each with live results, kept in sync. */
 export function DuelIllustration({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 240 170" aria-hidden="true" focusable="false">
+    <svg className={className} viewBox="0 0 240 118" aria-hidden="true" focusable="false">
       <defs>
         <marker id="cd-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
           <path d="M1 1L8 5 1 9" fill="none" stroke={CREAM} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </marker>
       </defs>
-      <SceneCloud x={-12} y={10} fill={AWS} bars={[9, 15, 6]} label="AWS" />
-      <SceneCloud x={118} y={10} fill={AZURE} bars={[9, 15, 6]} label="AZURE" />
+      <SceneCloud x={-12} y={10} fill={AWS} bars={[9, 15, 6]} />
+      <SceneCloud x={118} y={10} fill={AZURE} bars={[9, 15, 6]} />
       {/* background sync between the two databases */}
       <g fill="none" stroke={CREAM} strokeWidth="1.8" strokeLinecap="round" strokeDasharray="1 5" opacity="0.85">
         <path d="M100 66C112 56 128 56 140 66" markerEnd="url(#cd-arrow)" />

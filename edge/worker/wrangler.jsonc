@@ -12,7 +12,10 @@
   "assets": {
     "directory": "../../app/frontend/dist",
     "not_found_handling": "single-page-application", // /lecturer, /join/ABC123 ... -> index.html
-    "run_worker_first": ["/api/*", "/edge/*"]
+    // The Worker runs first for EVERY request, so it can redirect plain HTTP
+    // to HTTPS before any page is served; other paths go on to the assets.
+    "run_worker_first": true,
+    "binding": "ASSETS" // env.ASSETS in src/worker.ts
   },
 
   // The shared state object (health checks + metrics), see src/worker.ts.

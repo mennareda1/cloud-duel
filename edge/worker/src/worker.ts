@@ -139,6 +139,16 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
+    // Encryption in transit: workers.dev has no "Always use HTTPS" setting,
+    // so the Worker redirects plain HTTP itself (except local `wrangler dev`).
+    // Cloudflare may hand the Worker an https:// URL even for a plain-HTTP
+    // visitor; the visitor's real scheme is in X-Forwarded-Proto.
+    const visitorScheme = request.headers.get('x-forwarded-proto') ?? url.protocol.replace(':', '');
+    if (visitorScheme === 'http' && !isLocalHost(url.hostname)) {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
+
     if (url.pathname === '/edge/status' && request.method === 'GET') {
       return json(200, await sharedState(env).status());
     }
@@ -173,3 +183,7 @@ export default {
     return env.ASSETS.fetch(request); // frontend files (index.html for app routes)
   },
 } satisfies ExportedHandler<Env>;
+
+function isLocalHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+}

@@ -1,6 +1,6 @@
 /**
  * Dashboard charts (SVG). Rules applied (see the dataviz guidelines):
- * - color follows the provider, never its rank: aws = orange, azure = blue
+ * - color follows the provider, never its rank: aws = coral clay, azure = fig purple
  * - a legend for 2+ series; text uses text colors, never the series color
  * - thin marks, 2px gaps between touching segments, 4px rounded data ends
  * - every mark has a hover tooltip; a table view carries the exact numbers

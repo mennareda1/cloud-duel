@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchEdgeStatus, type EdgeStatus } from '../api';
-import { ErrorNote, timeAgo } from '../components/common';
+import { ErrorState, Skeleton, timeAgo } from '../components/common';
 import { Legend, LatencyTimeline, PROVIDER_LABEL, providerVar, RequestsTimeline, TimelineTable, TrafficShareBar } from '../components/DashboardCharts';
 import { usePolling } from '../usePolling';
 
@@ -16,7 +16,7 @@ export function DashboardPage() {
   }, []);
 
   const status = live.data;
-  if (!status) return live.error ? <ErrorNote error={live.error} /> : <p className="muted">Loading dashboard…</p>;
+  if (!status) return live.error ? <ErrorState error={live.error} onRetry={live.refresh} /> : <DashboardSkeleton />;
 
   const buckets = status.timeline.slice(-WINDOW_BUCKETS);
   const names = status.providers.map((p) => p.name);
@@ -27,7 +27,8 @@ export function DashboardPage() {
     <div className="stack dashboard">
       <div className="dash-head">
         <div>
-          <h1>CloudDuel dashboard</h1>
+          <p className="eyebrow">Edge router · live</p>
+          <h1>Multi-cloud dashboard</h1>
           <p className="muted">
             {status.environment === 'local-simulation' ? 'Local simulation (both "clouds" run in Docker)' : status.environment} ·{' '}
             {status.mode === 'split'
@@ -36,7 +37,7 @@ export function DashboardPage() {
             · updated {timeAgo(live.updatedAt)}
           </p>
         </div>
-        {live.error && <span className="warn-text small">Connection to edge lost, retrying…</span>}
+        {live.error && <span className="stale-note">Connection to edge lost, retrying… showing last numbers</span>}
       </div>
 
       <div className="provider-cards">
@@ -130,6 +131,32 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
       <div className="tile-label">{label}</div>
       <div className="tile-value">{value}</div>
       {note && <div className="tile-label">{note}</div>}
+    </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="stack" aria-busy="true" aria-label="Loading dashboard">
+      <Skeleton width="40%" height="2.2rem" />
+      <div className="provider-cards">
+        {[0, 1].map((i) => (
+          <section key={i} className="card stack">
+            <Skeleton width="30%" height="1.5rem" />
+            {[0, 1, 2, 3].map((j) => (
+              <Skeleton key={j} height="0.9rem" />
+            ))}
+          </section>
+        ))}
+      </div>
+      <div className="tiles">
+        {[0, 1, 2, 3].map((i) => (
+          <section key={i} className="card tile">
+            <Skeleton width="60%" height="0.8rem" />
+            <Skeleton width="40%" height="2rem" style={{ marginTop: '0.5rem' }} />
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

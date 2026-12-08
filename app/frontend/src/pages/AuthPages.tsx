@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { Role } from '../api';
 import { homeFor, safeNext, useAuth } from '../auth';
 import { ErrorNote } from '../components/common';
+import { LotusIllustration } from '../components/Lotus';
 
 function useAfterLogin() {
   const [params] = useSearchParams();
@@ -37,7 +38,8 @@ export function LoginPage() {
   }
 
   return (
-    <div className="auth-card card">
+    <AuthShell>
+      <p className="eyebrow">Welcome back</p>
       <h1>Log in</h1>
       {next?.startsWith('/join/') && <p className="muted">Log in to join the poll.</p>}
       <form onSubmit={submit} className="form">
@@ -50,14 +52,14 @@ export function LoginPage() {
           <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <ErrorNote error={error} />
-        <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Logging in…' : 'Log in'}
+        <button className="btn btn-primary btn-lg" disabled={busy}>
+          {busy ? <><span className="spinner" aria-hidden="true" /> Logging in…</> : 'Log in'}
         </button>
       </form>
-      <p className="muted">
+      <p className="muted auth-switch">
         No account? <Link to={`/register${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Register</Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }
 
@@ -87,8 +89,10 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="auth-card card">
+    <AuthShell>
+      <p className="eyebrow">Get started</p>
       <h1>Create an account</h1>
+      <p className="muted">Lecturers run live polls; students join with a code or QR.</p>
       <form onSubmit={submit} className="form">
         <fieldset className="role-picker">
           <legend>I am a</legend>
@@ -121,13 +125,38 @@ export function RegisterPage() {
           />
         </label>
         <ErrorNote error={error} />
-        <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Creating account…' : 'Create account'}
+        <button className="btn btn-primary btn-lg" disabled={busy}>
+          {busy ? <><span className="spinner" aria-hidden="true" /> Creating account…</> : 'Create account'}
         </button>
       </form>
-      <p className="muted">
+      <p className="muted auth-switch">
         Already registered? <Link to={`/login${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Log in</Link>
       </p>
+    </AuthShell>
+  );
+}
+
+/** Two-panel frame for the sign-in pages: a dusk-pond panel beside the form. */
+function AuthShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="auth-shell">
+      <aside className="auth-hero">
+        <div>
+          <p className="eyebrow">
+            Live classroom polling
+          </p>
+          <h2>
+            Ask a question. <em>Watch the room answer.</em>
+          </h2>
+        </div>
+        <LotusIllustration className="hero-lotus" />
+        <ul className="hero-points">
+          <li>Join with a six-letter code or a QR scan</li>
+          <li>Runs on AWS and Azure side by side</li>
+          <li>Keeps working if one cloud goes down</li>
+        </ul>
+      </aside>
+      <div className="auth-card">{children}</div>
     </div>
   );
 }
